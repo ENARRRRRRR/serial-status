@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>연재 현황</title>
+<style>
+:root{--bg:#f6f4ef;--panel:#fff;--ink:#24221e;--sub:#6f6a60;--muted:#a39d91;--line:#e6e1d6;--accent:#3d5a80;--good:#2f8a57;--warn:#b7791f;--bad:#c0463b}
+@media (prefers-color-scheme: dark){:root{--bg:#1b1c1f;--panel:#25272b;--ink:#ecebe7;--sub:#b3afa6;--muted:#7d7a73;--line:#383a3f;--accent:#8fb0dc;--good:#5cc08a;--warn:#e2b25d;--bad:#ec7f74}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+.lock{max-width:340px;margin:18vh auto 0;text-align:center}
+.lock h1{font-size:20px;margin:0 0 6px}
+.lock p{color:var(--sub);font-size:13px;margin:0 0 18px}
+.lock input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px}
+.lock button{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:700}
+.lock label{display:block;margin-top:10px;font-size:13px;color:var(--sub)}
+.lock .err{color:var(--bad);font-size:13px;min-height:20px;margin-top:8px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 0 12px}
+header h1{font-size:20px;margin:0}
+header small{color:var(--muted);font-size:12px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat .k{font-size:11px;color:var(--sub)} .stat .v{font-size:19px;font-weight:800} .stat .v small{font-size:11px;color:var(--muted);font-weight:500}
+h4{margin:14px 0 6px;font-size:13px;color:var(--sub)} h4 span{color:var(--muted);font-weight:400}
+.row{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.t{font-weight:700;line-height:1.3} .s{font-size:12px;color:var(--muted)}
+.st{text-align:right;font-weight:700;white-space:nowrap;line-height:1.2} .st small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.ok{color:var(--good)}
+.bar{height:9px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.lb{position:relative;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px;height:16px}
+.cur{position:absolute;transform:translateX(-50%);color:var(--ink);font-weight:700;white-space:nowrap}
+.none{font-size:12px;color:var(--muted);margin-top:6px}
+.note{font-size:12px;color:var(--sub);margin-top:6px}
+.tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:99px;background:var(--line);color:var(--sub);margin-left:4px;font-weight:600}
+.foot{margin:18px 0 30px;text-align:center}
+.foot button{background:none;border:1px solid var(--line);color:var(--sub);border-radius:8px;padding:6px 12px;font-size:12px}
+@media (max-width:420px){.sum{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main id="app">
+  <form class="lock" id="lock">
+    <h1>🔒 연재 현황</h1>
+    <p>비밀번호를 입력하면 열려요.</p>
+    <input type="password" id="pw" autocomplete="current-password" placeholder="비밀번호" autofocus>
+    <label><input type="checkbox" id="remember" checked> 이 기기에서 기억하기</label>
+    <button type="submit">열기</button>
+    <div class="err" id="err"></div>
+  </form>
+</main>
+<script>
+const PAYLOAD = /*PAYLOAD*/null;
+const KEY='serial-status-pw';
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function decrypt(pw){
+  const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(PAYLOAD.salt),iterations:PAYLOAD.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(PAYLOAD.iv)},key,b64(PAYLOAD.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function render(d){
+  const groups={};d.works.forEach(r=>{const g=['연재중','준비중'].includes(r.status)?r.status:'기타';(groups[g]=groups[g]||[]).push(r)});
+  let h=`<header><h1>${esc(d.monthLabel)} 연재 현황</h1><small>갱신 ${esc(d.updated)}</small></header>
+  <div class="sum"><div class="stat"><div class="k">이 달 쓴 화수</div><div class="v">${d.sum.done}<small> 화</small></div></div>
+  <div class="stat"><div class="k">목표 달성</div><div class="v">${d.sum.hit}<small> / ${d.sum.goals}</small></div></div>
+  <div class="stat"><div class="k">남은 화수</div><div class="v">${d.sum.remain}<small> 화</small></div></div>
+  <div class="stat"><div class="k">남은 날</div><div class="v">${d.sum.left}<small> 일</small></div></div></div>`;
+  for(const g of ['연재중','준비중','기타']){ if(!groups[g]) continue;
+    h+=`<h4>${g} <span>${groups[g].length}</span></h4>`;
+    for(const r of groups[g]){
+      const p=Math.min(92,Math.max(4,r.pct));
+      h+=`<div class="row" style="--c:${esc(r.color)}"><div class="top"><div><div class="t">${esc(r.title)}${r.tag?`<span class="tag">${esc(r.tag)}</span>`:''}</div>
+        <div class="s">${[r.platform,r.coauthor].filter(Boolean).map(esc).join(' · ')}</div></div>
+        <div class="st ${r.hit?'ok':''}">${r.goal!=null?(r.hit?'✓ 달성':`${r.remain}화 남음`):`${r.cur}화`}${r.perDay?`<small>하루 ${r.perDay}화</small>`:''}</div></div>
+        ${r.goal!=null?`<div class="bar"><i style="width:${r.pct}%"></i></div><div class="lb"><span>${r.pct>=18?r.base:''}</span><span class="cur" style="left:${p}%">${r.cur}화</span><span>${r.pct<=82?r.goal+'화 목표':''}</span></div>`:'<div class="none">목표 없음</div>'}
+        ${r.note?`<div class="note">📝 ${esc(r.note)}</div>`:''}</div>`;
+    }
+  }
+  h+=`<div class="foot"><button onclick="localStorage.removeItem(KEY);location.reload()">잠그기 (저장된 비밀번호 지우기)</button></div>`;
+  document.getElementById('app').innerHTML=h;
+}
+async function openWith(pw,save){
+  try{ const d=await decrypt(pw); if(save) try{localStorage.setItem(KEY,pw)}catch(e){} render(d); return true; }
+  catch(e){ return false; }
+}
+(async()=>{
+  if(!PAYLOAD){document.getElementById('err').textContent='아직 올라온 현황이 없어요.';return}
+  let saved=null; try{saved=localStorage.getItem(KEY)}catch(e){}
+  if(saved && await openWith(saved,false)) return;
+  document.getElementById('lock').onsubmit=async e=>{
+    e.preventDefault();
+    const ok=await openWith(document.getElementById('pw').value,document.getElementById('remember').checked);
+    if(!ok) document.getElementById('err').textContent='비밀번호가 맞지 않아요.';
+  };
+})();
+</script>
+</body>
+</html>
